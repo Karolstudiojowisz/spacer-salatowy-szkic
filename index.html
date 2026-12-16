@@ -146,9 +146,11 @@ header button{font:500 13px Rubik;border:1px solid var(--line);background:#fff;b
 #card .ft{padding:10px 18px 14px;gap:6px}
 #card .ft button{padding:8px;font-size:12px}
 #card .ft .go{font-size:14px;padding:10px}
+#look{width:40px;height:40px;border-radius:50%;border:1px solid #ddd;background:#fff;color:#888;display:grid;place-items:center;cursor:pointer;padding:0;flex:none;transition:.2s}
+#look.on{background:var(--gd,#2f9e47);border-color:transparent;color:#fff}
+#look svg{display:block}
 /* rozglądanie: myszka / żyroskop */
 #view{transform-origin:50% 50%;will-change:transform}
-#gyro{display:none;position:fixed;right:10px;top:112px;z-index:7;border:0;border-radius:22px;padding:9px 14px;background:rgba(15,18,15,.7);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;font:500 12px Rubik,sans-serif}
 @media (max-width:760px){
  header{padding:10px 14px;gap:10px}
  header img{height:24px}
@@ -185,6 +187,7 @@ header button{font:500 13px Rubik;border:1px solid var(--line);background:#fff;b
   <div class="t">Spacer sałatowy 2027<small>Pole pokazowe · okolice Piotrkowa Trybunalskiego</small></div>
   <div class="sp"></div>
   <button id="names">Pokaż nazwy</button>
+  <button id="look" class="on" title="Ruch widoku: włącz / wyłącz" aria-pressed="true"><svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="11" y="7" width="10" height="18" rx="2"/><path d="M15 21.5h2"/><path d="M7 10a11 11 0 0 0 0 12"/><path d="M5 20.5l2 1.8 1.9-2"/><path d="M25 22a11 11 0 0 0 0-12"/><path d="M27 11.5l-2-1.8-1.9 2"/></svg></button>
 </header>
 
 <div id="hint">Kliknij poletko, aby poznać odmianę</div>
@@ -379,20 +382,23 @@ const t0=performance.now()-60000;
  const frozen=()=>document.body.classList.contains('carded');
  const flying=()=>document.body.classList.contains('flying');
  // komputer: pozycja myszy = kierunek patrzenia (jak przechylanie telefonu)
- addEventListener('mousemove',e=>{if(MOB())return;tx=(e.clientX/innerWidth-.5)*2;ty=(e.clientY/innerHeight-.5)*2});
- // telefon: żyroskop sam, bez przycisku
- let g0=null,b0=null,gPrev=null,on=false;
- function onOri(e){if(e.gamma==null)return;
+ addEventListener('mousemove',e=>{if(MOB()||!enabled)return;tx=(e.clientX/innerWidth-.5)*2;ty=(e.clientY/innerHeight-.5)*2});
+ // telefon: żyroskop, włączany ikoną (iPhone wymaga kliknięcia do zgody)
+ let g0=null,b0=null,gPrev=null,listening=false,enabled=!MOB();
+ const btn=$('look');
+ function setOn(v2){enabled=v2;btn.classList.toggle('on',v2);btn.setAttribute('aria-pressed',v2);if(!v2){tx=0;ty=0}g0=null}
+ setOn(enabled);
+ function onOri(e){if(!enabled||e.gamma==null)return;
   if(g0===null){g0=e.gamma;b0=e.beta;gPrev=e.gamma}
   if(frozen()||flying()){gPrev=e.gamma;return}
   const dg=e.gamma-gPrev;gPrev=e.gamma;v.scrollLeft+=dg*16;
   ty=Math.max(-1,Math.min(1,(e.beta-b0)/16));tx=Math.max(-1,Math.min(1,(e.gamma-g0)/22))}
- function start(){if(on)return;on=true;addEventListener('deviceorientation',onOri)}
- const D=window.DeviceOrientationEvent;
- if(D&&typeof D.requestPermission==='function'){          // iPhone: zgoda przy pierwszym dotknięciu ekranu
-  const ask=()=>{D.requestPermission().then(r=>{if(r==='granted')start()}).catch(()=>{});removeEventListener('touchend',ask)};
-  addEventListener('touchend',ask,{once:true});
- }else start();                                           // Android: od razu
+ function listen(){if(!listening){listening=true;addEventListener('deviceorientation',onOri)}}
+ btn.onclick=()=>{if(enabled){setOn(false);return}
+  const D=window.DeviceOrientationEvent;
+  if(MOB()&&D&&typeof D.requestPermission==='function')D.requestPermission().then(r=>{if(r==='granted'){listen();setOn(true)}}).catch(()=>{});
+  else{listen();setOn(true)}};
+ if(!MOB())listen();
  (function loop(){
   const hold=frozen();const k=flying()?.12:.05;
   if(!hold){x+=((flying()?0:tx)-x)*k;y+=((flying()?0:ty)-y)*k}
