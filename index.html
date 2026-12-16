@@ -157,8 +157,6 @@ header button{font:500 13px Rubik;border:1px solid var(--line);background:#fff;b
  #view{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
  #stage{left:0;top:0;height:100%;width:177.78vh;transform:none}
  #hint{bottom:auto;top:70px;font-size:12px;white-space:nowrap}
- #gyro{display:block}
- body.carded #gyro,body.flying #gyro{display:none}
  #styl{font-size:0} #styl button{font-size:10px;padding:5px 7px}
  #legend{top:auto;bottom:8px;left:8px;right:8px;width:auto;max-height:150px}
  .sc #piotr{display:none}
@@ -189,7 +187,6 @@ header button{font:500 13px Rubik;border:1px solid var(--line);background:#fff;b
   <button id="names">Pokaż nazwy</button>
 </header>
 
-<button id="gyro">📱 Obracaj telefonem</button>
 <div id="hint">Kliknij poletko, aby poznać odmianę</div>
 <div id="tip"></div>
 
@@ -381,26 +378,27 @@ const t0=performance.now()-60000;
  const v=$('view'),cl=$('clouds');let tx=0,ty=0,x=0,y=0;
  const frozen=()=>document.body.classList.contains('carded');
  const flying=()=>document.body.classList.contains('flying');
+ // komputer: pozycja myszy = kierunek patrzenia (jak przechylanie telefonu)
  addEventListener('mousemove',e=>{if(MOB())return;tx=(e.clientX/innerWidth-.5)*2;ty=(e.clientY/innerHeight-.5)*2});
- document.addEventListener('mouseleave',()=>{tx=0;ty=0});
- // żyroskop
- let g0=null,b0=null,gPrev=null,got=false;
- function onOri(e){if(e.gamma==null)return;got=true;
+ // telefon: żyroskop sam, bez przycisku
+ let g0=null,b0=null,gPrev=null,on=false;
+ function onOri(e){if(e.gamma==null)return;
   if(g0===null){g0=e.gamma;b0=e.beta;gPrev=e.gamma}
   if(frozen()||flying()){gPrev=e.gamma;return}
-  const dg=e.gamma-gPrev;gPrev=e.gamma;v.scrollLeft+=dg*14;      // lewo-prawo: przesuwa pole
-  ty=Math.max(-1,Math.min(1,(e.beta-b0)/18));tx=Math.max(-1,Math.min(1,(e.gamma-g0)/25))}
- function start(){addEventListener('deviceorientation',onOri);const b=$('gyro');b.textContent='📱 Obracaj telefonem: włączone';
-  setTimeout(()=>{if(!got)b.textContent='Ten podgląd nie daje dostępu do żyroskopu';else setTimeout(()=>b.style.display='none',1500)},1500)}
- $('gyro').onclick=()=>{const D=window.DeviceOrientationEvent;
-  if(D&&typeof D.requestPermission==='function')D.requestPermission().then(r=>{r==='granted'?start():$('gyro').textContent='Brak zgody na żyroskop'}).catch(()=>$('gyro').textContent='Brak zgody na żyroskop');
-  else start()};
+  const dg=e.gamma-gPrev;gPrev=e.gamma;v.scrollLeft+=dg*16;
+  ty=Math.max(-1,Math.min(1,(e.beta-b0)/16));tx=Math.max(-1,Math.min(1,(e.gamma-g0)/22))}
+ function start(){if(on)return;on=true;addEventListener('deviceorientation',onOri)}
+ const D=window.DeviceOrientationEvent;
+ if(D&&typeof D.requestPermission==='function'){          // iPhone: zgoda przy pierwszym dotknięciu ekranu
+  const ask=()=>{D.requestPermission().then(r=>{if(r==='granted')start()}).catch(()=>{});removeEventListener('touchend',ask)};
+  addEventListener('touchend',ask,{once:true});
+ }else start();                                           // Android: od razu
  (function loop(){
-  const tX=(frozen()||flying())?x:tx, tY=(frozen()||flying())?y:ty;
-  const k=flying()?.12:.045;x+=((flying()?0:tX)-x)*k;y+=((flying()?0:tY)-y)*k;
+  const hold=frozen();const k=flying()?.12:.05;
+  if(!hold){x+=((flying()?0:tx)-x)*k;y+=((flying()?0:ty)-y)*k}
   if(MOB()){v.style.transform='scale(1.06) translateY('+(-y*2.2)+'%)';cl.style.transform='translate('+(-x*3)+'%,'+(-y*2.5)+'%) scale(1.12)'}
-  else{v.style.transform='perspective(1800px) rotateY('+(x*2.4)+'deg) rotateX('+(-y*1.8)+'deg) translate('+(-x*2.6)+'%,'+(-y*2.2)+'%) scale(1.09)';
-   cl.style.transform='translate('+(-x*2.2)+'%,'+(-y*1.8)+'%) scale(1.1)'}   // chmury wyżej = przesuwają się mocniej
+  else{v.style.transform='perspective(1400px) rotateY('+(x*5)+'deg) rotateX('+(-y*3.5)+'deg) translate('+(-x*9)+'%,'+(-y*7)+'%) scale(1.3)';
+   cl.style.transform='translate('+(-x*4)+'%,'+(-y*3)+'%) scale(1.1)'}
   requestAnimationFrame(loop)})();
 })();
 </script>
